@@ -147,6 +147,26 @@ ol.steps>li::before{content:counter(st);flex:none;width:1.55em;height:1.55em;bor
 #game .ord-pool .gopt{flex:1 1 calc(50% - 8px);min-height:50px;font-size:1.02rem;word-break:keep-all}
 #game .ord-pool .gopt.used{visibility:hidden}
 #game .pick-q{font-family:var(--sans);font-size:1.18rem;font-weight:700;line-height:1.6;text-align:left;word-break:keep-all}
+#game .ord-def{font-size:.95rem;line-height:1.6;color:var(--ink2);background:var(--paper2);border:1px solid var(--line);border-radius:14px;padding:10px 13px;margin:8px 0 12px;word-break:keep-all}
+#game .ex-q{font-family:var(--sans);font-size:1.12rem;font-weight:700;line-height:1.6;text-align:left;word-break:keep-all}
+#game .ex-box{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper2);font-size:.98rem;line-height:1.7;white-space:pre-line;word-break:keep-all;color:var(--ink)}
+#game .ex-opts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+#game .ex-opts .gopt{display:flex;align-items:flex-start;gap:10px;text-align:left;border-radius:16px;padding:12px 14px;min-height:0;font-size:1rem;font-weight:600;line-height:1.55;word-break:keep-all;box-shadow:var(--shadow)}
+#game .ex-opts .gopt .en{flex:none;width:1.55em;height:1.55em;margin-top:.05em;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;opacity:.75}
+#game .ex-opts .gopt.right{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+#game .ex-opts .gopt.wrong{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+#game .ex-opts .gopt.dim{opacity:.55}
+#game .ex-exp{font-size:.97rem;line-height:1.7;color:var(--ink);margin-top:6px;word-break:keep-all}
+#game .ex-rel{margin-top:12px}
+#game .ex-wrow{padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);margin:0 0 8px;text-align:left;width:100%;display:block}
+#game .ex-wrow b{display:block;font-size:.95rem;line-height:1.5;word-break:keep-all}
+#game .ex-wrow span{display:block;font-size:.88rem;color:var(--ok);margin-top:4px;word-break:keep-all}
+#game .ex-pass{display:inline-block;margin-top:8px;padding:3px 12px;border-radius:999px;font-size:.85rem;font-weight:700}
+#game .ex-pass.ok{background:var(--ok-soft);color:var(--ok)}
+#game .ex-pass.no{background:var(--bad-soft);color:var(--bad)}
+.gcard.excard{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.gdlg-opts.exs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gdlg-opts.exs button{font-size:.9rem;line-height:1.3;padding:0 6px;height:50px;min-height:0}
 #game .pick-unit{font-size:.82rem;color:var(--ink3);margin-top:10px;text-align:left}
 .pairbox .tip{margin-top:6px;color:var(--ink2);font-size:.9rem;display:flex;gap:6px;align-items:flex-start}
 .pairbox .tip svg{flex:none;margin-top:.22em;color:var(--accent-ink)}
@@ -1309,8 +1329,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 <script>
 'use strict';
 /* ================= 기본 값 ================= */
-const APP_VERSION = '1.0.0';
-const DATA_VERSION = '1';
+const APP_VERSION = '1.1.0';
+const DATA_VERSION = '2';
 const LS_KEY = 'mj-study-v1';
 const CATS = ['직업심리', '직업상담·취업지원', '직업정보', '노동시장'];
 const LEVELED = [1, 1, 1, 1]; // 모든 과목에 중요도(1·2·3단계)가 있음
@@ -1340,6 +1360,7 @@ function defaults() {
     feed: { seed: Math.floor(Math.random() * 2 ** 31), round: 1, roundSeen: {}, hist: [], hp: -1, pos: 0 },
     sync: { url: '', key: '', last: 0, err: '' },
     hintSeen: false,
+    ex: {},                          // 실전 문제 기록: 문제 번호 → {n: 푼 횟수, w: 틀린 횟수, l: 마지막 결과 1맞음/0틀림}
     gs: {},                          // 게임 연속 정답 (즐겨찾기 카드만, 이 폰에만 저장)
     qlog: [],                        // 학습 통계 기록 [시각, 카드 id, 결과, 게임, 기기] (아래 '학습 통계')
     qsent: 0, lcur: 0,               // 두 폰 맞추기: 이 폰 기록을 시트에 올린 개수, 시트에서 받아 온 줄 수
@@ -1359,6 +1380,7 @@ function load() {
       state.sync = Object.assign(d.sync, s.sync || {});
       state.items = s.items || {};
       state.gs = s.gs && typeof s.gs === 'object' ? s.gs : {};
+      state.ex = s.ex && typeof s.ex === 'object' ? s.ex : {};
       state.qlog = Array.isArray(s.qlog) ? s.qlog.filter(e => Array.isArray(e) && e.length >= 5) : [];
       state.kv = Object.assign(d.kv, s.kv && typeof s.kv === 'object' ? s.kv : {});
       if (!state.kv.goalLog || !Array.isArray(state.kv.goalLog.v)) state.kv.goalLog = { v: [], t: 0 };
@@ -1843,6 +1865,7 @@ function cardHTML(c, opt = {}) {
   h += `</div><h1 class="hw${long}">${esc(c.w)}</h1>`;
   if (c.k) h += `<div class="hj">${esc(c.k)}</div>`;
   if (c.n && !c.o) h += `<div class="easy"><small>핵심</small>${esc(c.n)}</div>`;
+  if (c.o && c.df) h += `<div class="easy"><small>개념</small>${esc(c.df)}</div>`;
   if (c.o) h += `<ol class="steps" aria-label="순서">${c.o.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
   if (it.m) h += `<button class="memobox" data-act="memo-open" data-id="${c.i}"><span class="mlabel">${IC_PEN_S} 내 메모</span><span class="mtext">${esc(it.m)}</span></button>`;
   if ((c.pr && c.pr.length) || c.t) {
@@ -2372,7 +2395,7 @@ function openGameTab() {
 function closeGame() {
   const a = document.activeElement; if (a && a.blur && a.id === 'g-in') a.blur();
   keepGame();
-  endIntro(); $('#game').hidden = true; gm = null;
+  endIntro(); $('#game').hidden = true; gm = null; exm = null;
   if (tab === 'feed' && feedMode === 'home') renderHome();
   if (tab === 'fav') renderFav();
   if (tab === 'game') renderGameTab();
@@ -2387,7 +2410,7 @@ function gameHead(title, back, prog) {
 function renderGameTab() {
   const body = $('#gtab-body'); if (!body) return;
   const sc = GSCOPES.includes(state.settings.gscope) ? state.settings.gscope : 'fav';
-  let h = `<div class="seg gseg" role="tablist">${GSCOPES.map(x => `<button data-act="g-scope" data-s="${x}" class="${x === sc ? 'on' : ''}" aria-selected="${x === sc}">${SCOPE_NAME[x]}</button>`).join('')}</div>`;
+  let h = examCardHTML() + `<div class="sec-t" style="margin:18px 4px 10px">카드로 하는 게임</div><div class="seg gseg" role="tablist">${GSCOPES.map(x => `<button data-act="g-scope" data-s="${x}" class="${x === sc ? 'on' : ''}" aria-selected="${x === sc}">${SCOPE_NAME[x]}</button>`).join('')}</div>`;
   if (sc !== 'fav') {
     const gc = gcatsNow(), gall = gc.every(Boolean);
     h += `<div class="catbar gcatbar"><button class="cchip all${gall ? ' on' : ''}" data-act="g-cat" data-k="-1" aria-pressed="${gall}">전체</button>` +
@@ -2883,7 +2906,7 @@ function renderOrder() {
   const q = gm.cur, n = c.o.length;
   gameHead(playTitle(), true, (gm.i + (q.done ? 1 : 0)) / gm.words.length);
   let h = `<div class="gtop"><span>${gm.i + 1} / ${gm.words.length}</span><span>${esc(c.p || CATS[c.c])}</span></div>`;
-  h += `<div class="ord-q">${esc(c.w)}</div><div class="ord-sub">${q.done ? (q.gave ? '정답 순서야.' : q.miss ? `${q.miss}번 틀리고 완성했어.` : '한 번에 다 맞혔어!') : `첫 단계부터 차례대로 눌러 봐 · ${n}단계`}</div>`;
+  h += `<div class="ord-q">${esc(c.w)}</div>${c.df ? `<div class="ord-def">${esc(c.df)}</div>` : ''}<div class="ord-sub">${q.done ? (q.gave ? '정답 순서야.' : q.miss ? `${q.miss}번 틀리고 완성했어.` : '한 번에 다 맞혔어!') : `첫 단계부터 차례대로 눌러 봐 · ${n}단계`}</div>`;
   h += `<div class="ord-slots">` + c.o.map((t, k) => `<div class="ord-slot${k < q.got ? ' fill' : ''}${q.gave && k >= q.got ? ' miss' : ''}"><b>${k + 1}</b><span>${k < q.got || q.gave ? esc(t) : ''}</span></div>`).join('') + `</div>`;
   if (!q.done) {
     h += `<div class="ord-pool" id="ord-pool">` + q.mix.map(k => `<button class="gopt${k < q.got ? ' used' : ''}" data-act="g-ord" data-k="${k}"${k < q.got ? ' disabled tabindex="-1"' : ''}>${esc(c.o[k])}</button>`).join('') + `</div>`;
@@ -3002,6 +3025,118 @@ function gameMove(yes) {
 function syncGameStars() { $$('#game-body .lstar').forEach(b => { const id = +b.closest('.litem').dataset.id; b.classList.toggle('on', isFav(id)); }); }
 document.addEventListener('submit', e => { if (e.target && e.target.id === 'g-form') { e.preventDefault(); setTimeout(choSubmit, 0); } });
 document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('#game .keep')) e.preventDefault(); });
+
+/* ================= 실전 문제 (1.1.0~) =================
+   기출 스타일로 새로 만든 4지선다 예상 문제(exam.json). 과목별로 골라 풀고, 틀린 문제만 다시 풀 수 있음.
+   보기 순서는 풀 때마다 섞음(숫자 보기는 작은 수부터 그대로). 기록은 state.ex에 문제마다 */
+const EXAM_VERSION = '1';
+const IC_G_EXAM = svgI('<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>');
+const EX_CIRC = ['①', '②', '③', '④'];
+let EXAM = null, exLoading = null, exErr = false, exd = null, exm = null;
+function loadExam() {
+  if (EXAM) return Promise.resolve(EXAM);
+  if (!exLoading) exLoading = fetch('exam.json?v=' + EXAM_VERSION).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(j => { EXAM = j.q; exErr = false; return EXAM; }).catch(e => { exLoading = null; exErr = true; throw e; });
+  return exLoading;
+}
+const exWrongList = () => (EXAM || []).filter(q => { const r = state.ex[q.i]; return r && r.l === 0; });
+function examCardHTML() {
+  if (!EXAM) {
+    if (!exLoading && !exErr) loadExam().then(() => { if (tab === 'game' && $('#game').hidden) renderGameTab(); }).catch(() => { if (tab === 'game' && $('#game').hidden) renderGameTab(); });
+    return `<button class="gcard excard" disabled><span class="gc-ic">${IC_G_EXAM}</span><span class="gc-tx"><b>실전 문제</b><span>${exErr ? '문제를 불러오지 못했어. 인터넷 연결을 확인해 줘.' : '불러오는 중…'}</span></span></button>`;
+  }
+  const done = EXAM.filter(q => state.ex[q.i]).length, wrong = exWrongList().length;
+  return `<button class="gcard excard" data-act="ex-ask"><span class="gc-ic">${IC_G_EXAM}</span><span class="gc-tx"><b>실전 문제</b><span>시험처럼 4지선다로 풀어 봐. 해설과 관련 카드가 같이 나와. 푼 문제 ${done}/${EXAM.length}${wrong ? ` · 다시 볼 문제 ${wrong}` : ''}</span></span><span class="gc-n">${EXAM.length}개${IC_GO}</span></button>`;
+}
+function exPoolOf(src) {
+  if (!EXAM) return [];
+  if (src === 'w') return exWrongList();
+  if (src === 'a') return EXAM.slice();
+  return EXAM.filter(q => q.c === +src);
+}
+function openExamDlg() {
+  if (!EXAM) return;
+  const keep = exd && exd.src;
+  exd = { src: keep && exPoolOf(keep).length ? keep : 'a', n: [10, 20, 30].includes(state.settings.exn) ? state.settings.exn : 20 };
+  renderExamDlg();
+  $('#gdlg').classList.remove('out', 'go'); $('#gdlg-bg').classList.remove('out', 'go');
+  $('#gdlg-bg').hidden = false; $('#gdlg').hidden = false;
+  gdlg = { exam: true }; // Esc·바깥 누르기로 닫히게 (게임 창과 같은 자리)
+}
+function renderExamDlg() {
+  const wrong = exWrongList().length, pool = exPoolOf(exd.src).length;
+  const srcs = [['a', '4과목 섞어서'], ...CATS.map((n, i) => [String(i), n]), ['w', `틀린 문제 ${wrong}개`]];
+  const n = Math.min(exd.n, pool);
+  $('#gdlg').innerHTML = `<div class="gdlg-top"><span class="gc-ic">${IC_G_EXAM}</span><span class="gc-tx"><b>실전 문제</b><span>기출 스타일 예상 문제 · 4지선다</span></span></div>
+    <div class="gdlg-q">어떤 문제를 풀까?</div>
+    <div class="gdlg-opts exs">${srcs.map(([v, t]) => { const k = exPoolOf(v).length; return `<button type="button" class="${v === exd.src ? 'on' : ''}" data-act="exd-s" data-s="${v}" aria-pressed="${v === exd.src}"${k ? '' : ' disabled'}>${esc(t)}</button>`; }).join('')}</div>
+    <div class="gdlg-q">몇 문제 풀까?</div>
+    <div class="gdlg-opts">${[10, 20, 30].map(v => `<button type="button" class="${v === exd.n ? 'on' : ''}" data-act="exd-n" data-n="${v}" aria-pressed="${v === exd.n}">${v}<small>문제</small></button>`).join('')}</div>
+    <div class="gdlg-note">${pool < exd.n ? `고를 수 있는 문제가 ${pool}개라 ${pool}문제로 할게.` : '실제 시험은 과목마다 20문제, 평균 60점(과목당 40점 이상)이면 합격이야.'}</div>
+    <div class="gdlg-btns"><button type="button" class="btn ghost" data-act="gdlg-close">취소</button><button type="button" class="btn" data-act="exd-go"${n ? '' : ' disabled'}>${IC_PLAY}<span>시작</span></button></div>`;
+}
+const exNumeric = o => o.every(x => /^[\d.,\s]+(%|명|개|원)?$/.test(x));
+function exStart(src, n, list) {
+  let qs = list;
+  if (!qs) {
+    const pool = shuffle(exPoolOf(src));
+    const rank = q => { const r = state.ex[q.i]; return !r ? 0 : r.l === 0 ? 1 : 2; }; // 안 푼 문제 → 틀린 문제 → 맞힌 문제
+    pool.sort((a, b) => rank(a) - rank(b));
+    qs = pool.slice(0, n);
+  }
+  if (!qs.length) return;
+  const label = list ? '다시 풀기' : src === 'a' ? '4과목' : src === 'w' ? '틀린 문제' : CATS[+src];
+  exm = { src, n, label, list: qs, ord: qs.map(q => exNumeric(q.o) ? [0, 1, 2, 3] : shuffle([0, 1, 2, 3])), picks: [], i: 0 };
+  $('#game').hidden = false; $('#game-body').innerHTML = '';
+  renderExam();
+}
+function renderExam() {
+  if (!exm) return;
+  if (exm.i >= exm.list.length) return renderExamResult();
+  const q = exm.list[exm.i], ord = exm.ord[exm.i], pick = exm.picks[exm.i], done = pick != null, ok = done && pick === q.a;
+  gameHead(`실전 문제 · ${exm.label}`, true, (exm.i + (done ? 1 : 0)) / exm.list.length);
+  let h = `<div class="gtop"><span>${exm.i + 1} / ${exm.list.length}</span><span>${esc(CATS[q.c])} · ${esc(q.u)}</span></div>`;
+  h += `<div class="gq blank-q"><div class="ex-q">${esc(q.t)}</div>${q.p ? `<div class="ex-box">${esc(q.p)}</div>` : ''}</div>`;
+  h += `<div class="ex-opts">` + ord.map((oi, k) => {
+    let cls = 'gopt';
+    if (done) cls += oi === q.a ? ' right' : oi === pick ? ' wrong' : ' dim';
+    return `<button class="${cls}" data-act="ex-opt" data-k="${k}"${done ? ' tabindex="-1"' : ''}><span class="en">${k + 1}</span><span>${esc(q.o[oi])}</span></button>`;
+  }).join('') + `</div>`;
+  if (done) {
+    const ansNo = ord.indexOf(q.a);
+    const rel = (q.r || []).map(id => BY_ID.get(id)).filter(Boolean);
+    h += `<div class="gfb ${ok ? 'ok' : 'bad'}"><div class="gfr">${ok ? '맞았어!' : `아쉬워. 정답은 ${EX_CIRC[ansNo]}번이야.`}</div><div class="ex-exp">${esc(q.e)}</div>` +
+      (rel.length ? `<div class="rel ex-rel"><span class="rl">관련 카드</span>${rel.map(c => `<button data-act="word" data-w="${esc(c.w)}">${esc(c.w)}</button>`).join('')}</div>` : '') + `</div>`;
+    h += `<button class="btn gnext" data-act="ex-next">${exm.i + 1 >= exm.list.length ? '결과 보기' : '다음 문제'}</button>`;
+  }
+  const body = $('#game-body'); body.innerHTML = h;
+  if (!done) body.scrollTop = 0;
+}
+function exPick(k) {
+  if (!exm || exm.picks[exm.i] != null) return;
+  const q = exm.list[exm.i], oi = exm.ord[exm.i][k]; if (oi == null) return;
+  exm.picks[exm.i] = oi;
+  const r = state.ex[q.i] || (state.ex[q.i] = { n: 0, w: 0, l: 0 }), ok = oi === q.a;
+  r.n++; if (!ok) r.w++; r.l = ok ? 1 : 0; r.t = now();
+  save(); markActive();
+  renderExam();
+  const fb = $('#game-body .gfb'), body = $('#game-body');
+  if (fb) { const r2 = fb.getBoundingClientRect(), br = body.getBoundingClientRect(); if (r2.top > br.bottom - 140) body.scrollTop += r2.top - br.bottom + 220; }
+}
+function renderExamResult() {
+  const n = exm.list.length, ok = exm.list.filter((q, k) => exm.picks[k] === q.a).length, score = Math.round(ok / n * 100);
+  gameHead(`실전 문제 · ${exm.label}`, true, 1);
+  const wrong = exm.list.filter((q, k) => exm.picks[k] !== q.a);
+  let h = `<div class="gres"><div class="gscore"><div class="gnum">${ok}<small> / ${n}</small></div><span>100점으로 치면 ${score}점</span><div><span class="ex-pass ${score >= 60 ? 'ok' : 'no'}">${score >= 60 ? '합격선(60점) 넘었어' : score >= 40 ? '과락은 피했어 · 합격선까지 조금 더' : '과락선(40점) 아래야 · 카드로 다시 다져 보자'}</span></div></div>`;
+  if (wrong.length) h += `<div class="sec-t">틀린 문제 ${wrong.length}</div>` + wrong.map(q => `<div class="ex-wrow"><b>${esc(q.t)}</b><span>정답: ${esc(q.o[q.a])}</span></div>`).join('');
+  else h += `<p class="gnote">다 맞혔어! 다른 과목도 풀어 봐.</p>`;
+  h += `</div>`;
+  const body = $('#game-body'); body.innerHTML = h; body.scrollTop = 0;
+  const foot = $('#g-foot');
+  foot.innerHTML = `<button class="btn ghost" data-act="g-pick">그만하기</button>` + (wrong.length ? `<button class="btn" data-act="ex-retry">틀린 것만 다시</button>` : `<button class="btn" data-act="ex-again">한 판 더</button>`);
+  foot.hidden = false;
+  exm.wrong = wrong;
+}
 
 /* ================= 기록·찾기 ================= */
 let histLimit = 150;
@@ -4062,6 +4197,14 @@ document.addEventListener('click', e => {
     case 'gdlg-go': if (gdlg && gdlg.pool >= GAMES[gdlg.game].min) { const d = gdlg; closeGameDlg('go'); startGame(d.game, d.scope, d.n); } break;
     case 'gdlg-lv': if (gdlg) { const l = +a.dataset.l; gdlg.lv = l; state.settings.glv = l; save(); gdlg.pool = gamePool(gdlg.game, gdlg.scope, l).length; renderGameDlg(); } break;
     case 'gdlg-close': closeGameDlg(); break;
+    case 'ex-ask': openExamDlg(); break;
+    case 'exd-s': if (exd) { exd.src = a.dataset.s; renderExamDlg(); } break;
+    case 'exd-n': if (exd) { exd.n = +a.dataset.n; state.settings.exn = exd.n; save(); renderExamDlg(); } break;
+    case 'exd-go': if (exd) { const d = exd; closeGameDlg('go'); exStart(d.src, d.n); } break;
+    case 'ex-opt': exPick(+a.dataset.k); break;
+    case 'ex-next': if (exm) { exm.i++; renderExam(); } break;
+    case 'ex-retry': if (exm && exm.wrong && exm.wrong.length) { const w = exm.wrong, s0 = exm.src; $('#g-foot').hidden = true; exStart(s0, w.length, shuffle(w.slice())); } break;
+    case 'ex-again': if (exm) { const s0 = exm.src, n0 = exm.n; $('#g-foot').hidden = true; exStart(s0, n0); } break;
     case 'g-cat': tapGcat(+a.dataset.k); break;
     case 'g-scope': if (GSCOPES.includes(a.dataset.s)) { state.settings.gscope = a.dataset.s; save(); renderGameTab(); } break;
     case 'g-again': if (gm) startGame(gm.game, gm.scope, gm.n); break;
